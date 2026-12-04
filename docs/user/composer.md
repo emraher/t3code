@@ -181,3 +181,5 @@ Following an agent's file link to a file outside the workspace opens it read-onl
 ## HTML and PDF files in the file viewer
 
 On web and desktop, HTML and PDF files open rendered (HTML previews are sandboxed from your T3 Code session; line-specific HTML links open source view). On mobile, PDFs open in the native iOS viewer or an installed Android viewer.
+
+In the PDF reader, open **PDF navigation** to jump between sections or browse page previews. Enter a page number to go directly to a page. Use **Back in PDF** and **Forward in PDF** to return to earlier reading positions after following links or jumping between pages.

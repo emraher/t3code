@@ -13,7 +13,16 @@ import {
 import { PasswordResponses, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
 import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MinusIcon,
+  PanelLeftIcon,
+  PlusIcon,
+  ScanIcon,
+} from "lucide-react";
 import { Input } from "~/components/ui/input";
 import { observeResize } from "~/lib/observeResize";
 import {
@@ -33,13 +42,21 @@ import {
   pdfPageScrollTop,
   pdfPageText,
   pdfPageWidth,
-  pdfResizedScrollTop,
   pdfRestoredScrollTop,
   PDF_MAX_ZOOM,
   PDF_MIN_ZOOM,
   stepPdfZoom,
   visiblePdfPages,
 } from "./pdfLayout";
+import { PdfSidebar } from "./PdfSidebar";
+import {
+  measurePdfPagePrefix,
+  movePdfHistory,
+  recordPdfJump,
+  resolvePdfDestination,
+  type PdfHistory,
+  type PdfLocation,
+} from "./pdfNavigation";
 import "./pdfViewer.css";
 
 const MAX_PAGES = 2000;
@@ -55,16 +72,6 @@ type PdfLink = { box: readonly [number, number, number, number] } & (
   | { page: number }
 );
 
-// Resolves a link annotation's destination, named or explicit, to a page index.
-async function pdfLinkPage(pdf: PDFDocumentProxy, dest: unknown): Promise<number | null> {
-  const explicit: unknown = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
-  if (!Array.isArray(explicit)) return null;
-  const [ref] = explicit as unknown[];
-  if (Number.isInteger(ref)) return ref as number;
-  if (typeof ref !== "object" || ref === null) return null;
-  return pdf.getPageIndex(ref as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
-}
-
 export type PdfViewState = {
   page: number;
   offset: number;
@@ -72,12 +79,17 @@ export type PdfViewState = {
   left: number;
 };
 
+type PdfNavigationRequest =
+  | { page: number }
+  | { destination: unknown }
+  | { location: PdfLocation; history: PdfHistory };
+
 function PdfPage(props: {
   document: PDFDocumentProxy;
   index: number;
   width: number;
   query: string;
-  onSize: (index: number, ratio: number) => void;
+  onSize: (document: PDFDocumentProxy, index: number, ratio: number) => void;
   onError: (error: string) => void;
   onPageLink: (index: number) => void;
   onOpenLink: ((url: string, event: MouseEvent) => void) | undefined;
@@ -106,7 +118,7 @@ function PdfPage(props: {
         return;
       }
       const natural = page.getViewport({ scale: 1 });
-      onSize(index, natural.height / natural.width);
+      onSize(pdf, index, natural.height / natural.width);
       const viewport = page.getViewport({ scale: width / natural.width });
       const ratio = Math.min(
         2,
@@ -136,6 +148,7 @@ function PdfPage(props: {
         canvas.current.height = buffer.height;
         canvas.current.getContext("2d", { alpha: false })?.drawImage(buffer, 0, 0);
         buffer.width = 0;
+        canvas.current.dataset.pdfPainted = "true";
         painted.current = pdf;
       });
       const linked = page.getAnnotations({ intent: "display" }).then(async (annotations) => {
@@ -154,7 +167,7 @@ function PdfPage(props: {
             found.push({ box, url: annotation.url });
             continue;
           }
-          const target = await pdfLinkPage(pdf, annotation.dest).catch(() => null);
+          const target = await resolvePdfDestination(pdf, annotation.dest).catch(() => null);
           if (target !== null && target >= 0 && target < pdf.numPages)
             found.push({ box, page: target });
         }
@@ -197,6 +210,8 @@ function PdfPage(props: {
     <>
       <canvas
         ref={canvas}
+        width={0}
+        height={0}
         aria-label={gt`Page ${{ number: String(index + 1) }}`}
         className="block h-full w-full"
       />
@@ -284,7 +299,7 @@ export default function PdfViewer(props: {
   const [zoom, setZoom] = useState(initialView.zoom);
   const [pageWidth, setPageWidth] = useState(612);
   const [viewport, setViewport] = useState({ width: 600, height: 800 });
-  const [scrolled, setScrolled] = useState({ top: 0, width: 0, pdf });
+  const [scrolled, setScrolled] = useState({ top: 0, width: 0, pdf, ratios });
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<number[]>([]);
   const [finding, setFinding] = useState(false);
@@ -293,6 +308,12 @@ export default function PdfViewer(props: {
   const scroll = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
   const zoomAnchor = useRef<{ page: number; offset: number; width: number } | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [history, setHistory] = useState<PdfHistory>({ back: [], forward: [] });
+  const requestedDestination = useRef<PdfLocation | null>(null);
+  const [navigationError, setNavigationError] = useState<string | null>(null);
+  const [geometry] = useState(() => new WeakMap<PDFDocumentProxy, Map<number, number>>());
+  const navigationTask = useRef<AbortController | null>(null);
   const initialPage = initialView.page;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the PDF fetch, load timeout, and pdf.js document task across source changes, retries, and unmounts.
   useEffect(() => {
@@ -339,6 +360,7 @@ export default function PdfViewer(props: {
           }),
         );
         if (controller.signal.aborted) return;
+        geometry.set(document, new Map(sizes.map((ratio, index) => [index, ratio])));
         setPageWidth(first.width);
         setRatios(
           savedPosition?.ratios.length === document.numPages
@@ -357,12 +379,13 @@ export default function PdfViewer(props: {
       .finally(() => clearTimeout(timeout));
     return () => {
       disposed = true;
+      navigationTask.current?.abort();
       submitPassword.current = null;
       controller.abort();
       clearTimeout(timeout);
       void task?.destroy();
     };
-  }, [src, revision, initialPage, savedPosition]);
+  }, [src, revision, initialPage, savedPosition, geometry]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measure the PDF viewport before paint and observe resizes for fit-width sizing and visible-page selection.
   useLayoutEffect(() => {
     const node = scroll.current;
@@ -373,20 +396,32 @@ export default function PdfViewer(props: {
   }, []);
   const { scale, width } = pdfPageWidth(viewport.width, pageWidth, zoom);
   const offsets = pdfPageOffsets(ratios, width);
-  // A new page width moves every page, so the place in view has a new offset before the DOM scrolls.
-  const resized = pdf !== null && scrolled.pdf === pdf && scrolled.width !== width;
-  const scrollTop = resized ? pdfResizedScrollTop(ratios, scrolled, width) : scrolled.top;
+  const relaidOut =
+    pdf !== null &&
+    scrolled.pdf === pdf &&
+    scrolled.width > 0 &&
+    (scrolled.width !== width || scrolled.ratios !== ratios);
+  const previousOffsets = pdfPageOffsets(scrolled.ratios, scrolled.width);
+  const previousPage = currentPdfPage(previousOffsets, scrolled.ratios.length, scrolled.top);
+  const scrollTop = relaidOut
+    ? pdfRestoredScrollTop(
+        ratios,
+        width,
+        {
+          page: previousPage,
+          offset: Math.max(0, scrolled.top - (previousOffsets[previousPage]! - 16)),
+        },
+        scrolled.width,
+      )
+    : scrolled.top;
   const current = currentPdfPage(offsets, ratios.length, scrollTop);
   const visible = visiblePdfPages(ratios, offsets, scrollTop, viewport.height);
   // Stable callbacks let page canvases survive scroll and find updates.
-  const [onSize] = useState(
-    () => (index: number, ratio: number) =>
-      setRatios((old) =>
-        old[index] === ratio ? old : old.map((value, i) => (i === index ? ratio : value)),
-      ),
-  );
-  const jumpToPage = useEffectEvent((index: number) => {
-    scroll.current?.scrollTo({ top: pdfPageScrollTop(offsets, index) });
+  const [onSize] = useState(() => (document: PDFDocumentProxy, index: number, ratio: number) => {
+    geometry.get(document)?.set(index, ratio);
+    setRatios((old) =>
+      old[index] === ratio ? old : old.map((value, i) => (i === index ? ratio : value)),
+    );
   });
   const saveView = (node: HTMLDivElement, notify = true) => {
     const page = currentPdfPage(offsets, ratios.length, node.scrollTop);
@@ -412,15 +447,84 @@ export default function PdfViewer(props: {
       top: pdfRestoredScrollTop(ratios, width, initialView, savedPosition?.width),
       left: initialView.left,
     });
-    setScrolled({ top: node.scrollTop, width, pdf });
+    setScrolled({ top: node.scrollTop, width, pdf, ratios });
     saveView(node);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Restore the saved PDF scroll position after the loaded document's page layout commits.
   useLayoutEffect(() => {
     if (pdf) restoreView();
   }, [pdf]);
-  const showPage = (index: number) => {
+  const readLocation = (): PdfLocation => {
+    const top = scroll.current?.scrollTop ?? scrollTop;
+    const page = currentPdfPage(offsets, ratios.length, top);
+    return {
+      page,
+      offset: Math.max(0, top - (offsets[page]! - 16)),
+      zoom,
+      left: scroll.current?.scrollLeft ?? 0,
+      width,
+    };
+  };
+  const cancelNavigation = () => {
+    requestedDestination.current = null;
+    navigationTask.current?.abort();
+    navigationTask.current = null;
+  };
+  const navigate = (request: PdfNavigationRequest) => {
+    if (!pdf) return;
+    cancelNavigation();
+    const controller = new AbortController();
+    navigationTask.current = controller;
+    const from = readLocation();
+    setNavigationError(null);
+    const go = async () => {
+      const page =
+        "destination" in request
+          ? await resolvePdfDestination(pdf, request.destination)
+          : "page" in request
+            ? request.page
+            : request.location.page;
+      controller.signal.throwIfAborted();
+      if (page === null || !Number.isInteger(page) || page < 0 || page >= pdf.numPages) {
+        navigationTask.current = null;
+        return;
+      }
+      const target =
+        "location" in request ? request.location : { ...from, page, offset: 0, left: 0 };
+      const measured = await measurePdfPagePrefix(
+        pdf,
+        page,
+        geometry.get(pdf) ?? new Map(),
+        controller.signal,
+      );
+      controller.signal.throwIfAborted();
+      const cached = geometry.get(pdf) ?? new Map<number, number>();
+      for (const [index, ratio] of measured) cached.set(index, ratio);
+      geometry.set(pdf, cached);
+      navigationTask.current = null;
+      requestedDestination.current = target;
+      setRatios((old) => old.map((ratio, index) => cached.get(index) ?? ratio));
+      setZoom(target.zoom);
+      setHistory("history" in request ? request.history : recordPdfJump(history, from, target));
+    };
+    void go().catch((cause: unknown) => {
+      if (!controller.signal.aborted) {
+        navigationTask.current = null;
+        setNavigationError(thrownErrorMessage(cause, m) ?? m(msg("Could not go to this page.")));
+      }
+    });
+  };
+  const showPage = (index: number) => navigate({ page: index });
+  const showOutlineDestination = (destination: unknown) => navigate({ destination });
+  const jumpToPage = useEffectEvent((index: number) => {
     scroll.current?.scrollTo({ top: pdfPageScrollTop(offsets, index) });
+  });
+  const moveHistory = (direction: -1 | 1) => {
+    const moved = movePdfHistory(history, readLocation(), direction);
+    if (!moved.target) return;
+    if ((direction < 0 ? history.back.length : history.forward.length) === 1)
+      scroll.current?.focus({ preventScroll: true });
+    navigate({ location: moved.target, history: moved.history });
   };
   const stepPage = (delta: -1 | 1) => {
     if (!pdf) return;
@@ -430,6 +534,7 @@ export default function PdfViewer(props: {
     showPage(next);
   };
   const changeZoom = (value: number | null) => {
+    cancelNavigation();
     zoomAnchor.current = {
       page: current,
       offset: (scroll.current?.scrollTop ?? 0) - (offsets[current]! - 16),
@@ -449,12 +554,19 @@ export default function PdfViewer(props: {
     zoomAnchor.current = null;
     const node = scroll.current;
     if (!node || !pdf) return;
-    if (anchor && anchor.width !== width) {
+    const destination = requestedDestination.current;
+    requestedDestination.current = null;
+    if (destination) {
       node.scrollTo({
-        top: offsets[anchor.page]! - 16 + (anchor.offset * width) / anchor.width,
+        top: pdfRestoredScrollTop(ratios, width, destination, destination.width),
+        left: destination.left,
       });
-    } else if (resized) node.scrollTo({ top: scrollTop });
-    saveView(node, anchor !== null);
+    } else if (anchor && anchor.width !== width) {
+      node.scrollTo({ top: offsets[anchor.page]! - 16 + (anchor.offset * width) / anchor.width });
+    } else if (relaidOut) node.scrollTo({ top: scrollTop });
+    if (destination || anchor || relaidOut)
+      setScrolled({ top: node.scrollTop, width, pdf, ratios });
+    saveView(node, destination !== null || anchor !== null);
   });
   const firstMatch = matches[0];
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Scroll to the first asynchronous search result after its measured page offsets have committed.
@@ -515,8 +627,62 @@ export default function PdfViewer(props: {
     };
   }, [pdf, query]);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <div className="@container/pdf-reader flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-1 text-xs">
+        <FileSurfaceAction
+          label={sidebarOpen ? gt`Hide PDF navigation` : gt`Show PDF navigation`}
+          pressed={sidebarOpen}
+          disabled={!pdf}
+          onPress={() => setSidebarOpen(!sidebarOpen)}
+        >
+          <PanelLeftIcon className="size-3.5" />
+        </FileSurfaceAction>
+        <FileSurfaceAction
+          label={gt`Back in PDF`}
+          disabled={!pdf || !history.back.length}
+          onPress={() => moveHistory(-1)}
+        >
+          <ArrowLeftIcon className="size-3.5" />
+        </FileSurfaceAction>
+        <FileSurfaceAction
+          label={gt`Forward in PDF`}
+          disabled={!pdf || !history.forward.length}
+          onPress={() => moveHistory(1)}
+        >
+          <ArrowRightIcon className="size-3.5" />
+        </FileSurfaceAction>
+        <form
+          className="w-12"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const input = event.currentTarget.elements.namedItem("page") as HTMLInputElement;
+            const number = Number(input.value.trim());
+            if (Number.isInteger(number) && number >= 1 && pdf && number <= pdf.numPages) {
+              showPage(number - 1);
+              scroll.current?.focus({ preventScroll: true });
+            } else {
+              input.value = String(current + 1);
+              input.select();
+            }
+          }}
+        >
+          <Input
+            key={current}
+            name="page"
+            size="compact"
+            inputMode="numeric"
+            aria-label={gt`Page number`}
+            defaultValue={String(current + 1)}
+            disabled={!pdf}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                event.currentTarget.value = String(current + 1);
+                scroll.current?.focus({ preventScroll: true });
+              }
+            }}
+          />
+        </form>
         <span className="mr-auto px-1 tabular-nums" aria-live="polite">
           {pdf
             ? gt`${plural(
@@ -579,6 +745,7 @@ export default function PdfViewer(props: {
             placeholder={gt`Find in PDF`}
             value={query}
             onChange={(event) => {
+              cancelNavigation();
               setQuery(event.target.value);
               setMatches([]);
               setFindError(null);
@@ -614,83 +781,110 @@ export default function PdfViewer(props: {
         ) : null}
         {props.actions}
       </div>
-      <div
-        ref={scroll}
-        role="region"
-        aria-label={props.title}
-        tabIndex={0}
-        className="relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted/40"
-        onScroll={(event) => {
-          setScrolled({ top: event.currentTarget.scrollTop, width, pdf });
-          saveView(event.currentTarget);
-        }}
-        onKeyDown={(event) => {
-          if ((event.ctrlKey || event.metaKey) && event.key === "f") {
-            event.preventDefault();
-            event.stopPropagation();
-            find.current?.focus();
-            return;
-          }
-          selectRenderedContentOnSelectAll(event);
-        }}
-      >
-        {error ? (
-          <FileSurfaceFailure
-            message={error}
-            onRetry={() => {
-              scroll.current?.focus({ preventScroll: true });
-              setError(null);
-              setPdf(null);
-              setRetrying(true);
-              setRevision((value) => value + 1);
-            }}
+      {navigationError ? (
+        <p
+          role="alert"
+          className="shrink-0 border-b border-border/60 px-3 py-1 text-xs text-destructive"
+        >
+          {navigationError}
+        </p>
+      ) : null}
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        {pdf ? (
+          <PdfSidebar
+            document={pdf}
+            open={sidebarOpen && !error}
+            current={current}
+            onNavigate={showPage}
+            onNavigateDestination={showOutlineDestination}
+            onOpenLink={props.onOpenLink}
           />
-        ) : incorrectPassword !== null ? (
-          <FilePasswordPrompt
-            incorrect={incorrectPassword}
-            onSubmit={(password) => {
-              setIncorrectPassword(null);
-              submitPassword.current?.(password);
-            }}
-          />
-        ) : !pdf ? (
-          <FileSurfaceLoading />
-        ) : (
-          <div
-            className="relative"
-            style={{
-              height: `max(${offsets.at(-1) ?? 0}px, calc(100% + ${(offsets.at(-2) ?? 16) - 16}px))`,
-              minWidth: width + 32,
-            }}
-          >
-            {visible.map(({ index, ratio }) => (
-              <div
-                key={index}
-                className="absolute bg-white shadow-sm"
-                style={
-                  {
-                    top: offsets[index],
-                    left: Math.max(16, (viewport.width - width) / 2),
-                    width,
-                    height: width * ratio,
-                    "--total-scale-factor": 1,
-                  } as CSSProperties
-                }
-              >
-                <PdfPage
-                  document={pdf}
-                  index={index}
-                  width={width}
-                  query={query}
-                  onSize={onSize}
-                  onError={setError}
-                  onPageLink={showPage}
-                  onOpenLink={props.onOpenLink}
-                />
-              </div>
-            ))}
-          </div>
-        )}
+        ) : null}
+        <div
+          ref={scroll}
+          role="region"
+          aria-label={props.title}
+          tabIndex={0}
+          className="relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted/40"
+          onScroll={(event) => {
+            setScrolled({ top: event.currentTarget.scrollTop, width, pdf, ratios });
+            saveView(event.currentTarget);
+          }}
+          onWheel={cancelNavigation}
+          onPointerDown={cancelNavigation}
+          onTouchStart={cancelNavigation}
+          onKeyDown={(event) => {
+            if (
+              ["PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp", " "].includes(event.key)
+            )
+              cancelNavigation();
+            if ((event.ctrlKey || event.metaKey) && event.key === "f") {
+              event.preventDefault();
+              event.stopPropagation();
+              find.current?.focus();
+              return;
+            }
+            selectRenderedContentOnSelectAll(event);
+          }}
+        >
+          {error ? (
+            <FileSurfaceFailure
+              message={error}
+              onRetry={() => {
+                scroll.current?.focus({ preventScroll: true });
+                setError(null);
+                setPdf(null);
+                setRetrying(true);
+                setRevision((value) => value + 1);
+              }}
+            />
+          ) : incorrectPassword !== null ? (
+            <FilePasswordPrompt
+              incorrect={incorrectPassword}
+              onSubmit={(password) => {
+                setIncorrectPassword(null);
+                submitPassword.current?.(password);
+              }}
+            />
+          ) : !pdf ? (
+            <FileSurfaceLoading />
+          ) : (
+            <div
+              className="relative"
+              style={{
+                height: `max(${offsets.at(-1) ?? 0}px, calc(100% + ${(offsets.at(-2) ?? 16) - 16}px))`,
+                minWidth: width + 32,
+              }}
+            >
+              {visible.map(({ index, ratio }) => (
+                <div
+                  key={index}
+                  className="absolute bg-white shadow-sm"
+                  style={
+                    {
+                      top: offsets[index],
+                      left: Math.max(16, (viewport.width - width) / 2),
+                      width,
+                      height: width * ratio,
+                      "--total-scale-factor": 1,
+                    } as CSSProperties
+                  }
+                >
+                  <PdfPage
+                    document={pdf}
+                    index={index}
+                    width={width}
+                    query={query}
+                    onSize={onSize}
+                    onError={setError}
+                    onPageLink={showPage}
+                    onOpenLink={props.onOpenLink}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
