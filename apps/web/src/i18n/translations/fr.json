@@ -23137,5 +23137,22 @@
   "15cf1e5f6faf65ee": "Aucune voix ne correspond.",
   "466fedece1f482ae": "Modèle",
   "b04d07a7e53f477b": "Le modèle OpenRouter qui transcrit votre dictée.",
-  "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs",
+  "8ee720af9d54a762": "Aperçu indisponible",
+  "5a7ac7650f62d8fa": ["Aller à la page ", ["number"]],
+  "e889ecd4b86eec0d": ["Réduire ", ["title"]],
+  "75d04b62348c9c64": ["Développer ", ["title"]],
+  "c3f3671eb3579c42": "Navigation PDF",
+  "7cc4f7bad77f0a3f": "Sommaire",
+  "551c7a2e98124f2a": "Pages",
+  "ae4ff95565b4026a": "Impossible de charger la table des matières.",
+  "aea7f66221d38919": "Ce PDF n’a pas de table des matières.",
+  "9d986f2328d7982a": "Chargement du sommaire…",
+  "d75bfc508845b309": "Afficher les pages",
+  "1e5fb95cfa5fc197": "Impossible d’accéder à cette page.",
+  "55f673aa175fe647": "Masquer la navigation PDF",
+  "6506d1eb3e49821e": "Afficher la navigation PDF",
+  "bf0b6860c6f60458": "Précédent dans le PDF",
+  "0a8010c11085b55e": "Suivant dans le PDF",
+  "e99021f5aa4465bb": "Numéro de page"
 }

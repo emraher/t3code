@@ -24667,5 +24667,22 @@
   "15cf1e5f6faf65ee": "Żaden głos nie pasuje.",
   "466fedece1f482ae": "Model",
   "b04d07a7e53f477b": "Model OpenRouter, który transkrybuje Twoje dyktowanie.",
-  "e7099a2abf7a2773": "tts text to speech synteza mowy czytanie na głos czytaj mów głos odtwarzanie Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts text to speech synteza mowy czytanie na głos czytaj mów głos odtwarzanie Grok OpenRouter ElevenLabs",
+  "8ee720af9d54a762": "Podgląd niedostępny",
+  "5a7ac7650f62d8fa": ["Przejdź do strony ", ["number"]],
+  "e889ecd4b86eec0d": ["Zwiń ", ["title"]],
+  "75d04b62348c9c64": ["Rozwiń ", ["title"]],
+  "c3f3671eb3579c42": "Nawigacja PDF",
+  "7cc4f7bad77f0a3f": "Spis treści",
+  "551c7a2e98124f2a": "Strony",
+  "ae4ff95565b4026a": "Nie udało się wczytać spisu treści.",
+  "aea7f66221d38919": "Ten plik PDF nie ma spisu treści.",
+  "9d986f2328d7982a": "Wczytywanie spisu treści…",
+  "d75bfc508845b309": "Pokaż strony",
+  "1e5fb95cfa5fc197": "Nie udało się przejść do tej strony.",
+  "55f673aa175fe647": "Ukryj nawigację PDF",
+  "6506d1eb3e49821e": "Pokaż nawigację PDF",
+  "bf0b6860c6f60458": "Wstecz w pliku PDF",
+  "0a8010c11085b55e": "Dalej w pliku PDF",
+  "e99021f5aa4465bb": "Numer strony"
 }

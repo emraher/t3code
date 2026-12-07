@@ -21468,5 +21468,22 @@
   "15cf1e5f6faf65ee": "没有匹配的声音。",
   "466fedece1f482ae": "模型",
   "b04d07a7e53f477b": "用于转写你的听写内容的 OpenRouter 模型。",
-  "e7099a2abf7a2773": "tts 文字转语音 朗读 语音 播放 Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts 文字转语音 朗读 语音 播放 Grok OpenRouter ElevenLabs",
+  "8ee720af9d54a762": "预览不可用",
+  "5a7ac7650f62d8fa": ["跳转到第 ", ["number"], " 页"],
+  "e889ecd4b86eec0d": ["折叠 ", ["title"]],
+  "75d04b62348c9c64": ["展开 ", ["title"]],
+  "c3f3671eb3579c42": "PDF 导航",
+  "7cc4f7bad77f0a3f": "目录",
+  "551c7a2e98124f2a": "页面",
+  "ae4ff95565b4026a": "无法加载目录。",
+  "aea7f66221d38919": "此 PDF 没有目录。",
+  "9d986f2328d7982a": "正在加载目录…",
+  "d75bfc508845b309": "显示页面",
+  "1e5fb95cfa5fc197": "无法跳转到此页面。",
+  "55f673aa175fe647": "隐藏 PDF 导航",
+  "6506d1eb3e49821e": "显示 PDF 导航",
+  "bf0b6860c6f60458": "在 PDF 中后退",
+  "0a8010c11085b55e": "在 PDF 中前进",
+  "e99021f5aa4465bb": "页码"
 }

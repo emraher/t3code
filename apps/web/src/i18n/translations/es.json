@@ -23026,5 +23026,22 @@
   "15cf1e5f6faf65ee": "Ninguna voz coincide.",
   "466fedece1f482ae": "Modelo",
   "b04d07a7e53f477b": "El modelo de OpenRouter que transcribe tu dictado.",
-  "e7099a2abf7a2773": "tts texto a voz hablar leer en voz alta voz reproducción Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts texto a voz hablar leer en voz alta voz reproducción Grok OpenRouter ElevenLabs",
+  "8ee720af9d54a762": "Vista previa no disponible",
+  "5a7ac7650f62d8fa": ["Ir a la página ", ["number"]],
+  "e889ecd4b86eec0d": ["Contraer ", ["title"]],
+  "75d04b62348c9c64": ["Expandir ", ["title"]],
+  "c3f3671eb3579c42": "Navegación del PDF",
+  "7cc4f7bad77f0a3f": "Contenido",
+  "551c7a2e98124f2a": "Páginas",
+  "ae4ff95565b4026a": "No se pudo cargar el índice.",
+  "aea7f66221d38919": "Este PDF no tiene índice.",
+  "9d986f2328d7982a": "Cargando contenido…",
+  "d75bfc508845b309": "Mostrar páginas",
+  "1e5fb95cfa5fc197": "No se pudo ir a esta página.",
+  "55f673aa175fe647": "Ocultar navegación del PDF",
+  "6506d1eb3e49821e": "Mostrar navegación del PDF",
+  "bf0b6860c6f60458": "Atrás en el PDF",
+  "0a8010c11085b55e": "Adelante en el PDF",
+  "e99021f5aa4465bb": "Número de página"
 }

@@ -22740,5 +22740,22 @@
   "15cf1e5f6faf65ee": "No voice matches.",
   "466fedece1f482ae": "Model",
   "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
-  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
+  "8ee720af9d54a762": "Preview unavailable",
+  "5a7ac7650f62d8fa": ["Go to page ", ["number"]],
+  "e889ecd4b86eec0d": ["Collapse ", ["title"]],
+  "75d04b62348c9c64": ["Expand ", ["title"]],
+  "c3f3671eb3579c42": "PDF navigation",
+  "7cc4f7bad77f0a3f": "Contents",
+  "551c7a2e98124f2a": "Pages",
+  "ae4ff95565b4026a": "Could not load the table of contents.",
+  "aea7f66221d38919": "This PDF has no table of contents.",
+  "9d986f2328d7982a": "Loading contents…",
+  "d75bfc508845b309": "Show pages",
+  "1e5fb95cfa5fc197": "Could not go to this page.",
+  "55f673aa175fe647": "Hide PDF navigation",
+  "6506d1eb3e49821e": "Show PDF navigation",
+  "bf0b6860c6f60458": "Back in PDF",
+  "0a8010c11085b55e": "Forward in PDF",
+  "e99021f5aa4465bb": "Page number"
 }

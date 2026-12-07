@@ -22875,5 +22875,22 @@
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "466fedece1f482ae": "Modell",
   "b04d07a7e53f477b": "OpenRouter-modellen som transkriberar din diktering.",
-  "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs",
+  "8ee720af9d54a762": "Förhandsvisning inte tillgänglig",
+  "5a7ac7650f62d8fa": ["Gå till sida ", ["number"]],
+  "e889ecd4b86eec0d": ["Fäll ihop ", ["title"]],
+  "75d04b62348c9c64": ["Fäll ut ", ["title"]],
+  "c3f3671eb3579c42": "PDF-navigering",
+  "7cc4f7bad77f0a3f": "Innehåll",
+  "551c7a2e98124f2a": "Sidor",
+  "ae4ff95565b4026a": "Det gick inte att läsa in innehållsförteckningen.",
+  "aea7f66221d38919": "Den här PDF:en saknar innehållsförteckning.",
+  "9d986f2328d7982a": "Läser in innehåll…",
+  "d75bfc508845b309": "Visa sidor",
+  "1e5fb95cfa5fc197": "Det gick inte att gå till den här sidan.",
+  "55f673aa175fe647": "Dölj PDF-navigering",
+  "6506d1eb3e49821e": "Visa PDF-navigering",
+  "bf0b6860c6f60458": "Bakåt i PDF",
+  "0a8010c11085b55e": "Framåt i PDF",
+  "e99021f5aa4465bb": "Sidnummer"
 }
